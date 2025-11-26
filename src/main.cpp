@@ -71,17 +71,62 @@ int main()
 		// Аналогично тому, как был запрошен список идентификаторов всех платформ - так и с названием платформы, теперь, когда известна длина названия - его можно запросить:
 		std::vector<unsigned char> platformName(platformNameSize, 0);
 		// clGetPlatformInfo(...);
+		OCL_SAFE_CALL(clGetPlatformInfo(platform, CL_PLATFORM_NAME, platformNameSize, platformName.data(), &platformNameSize));
 		std::cout << "    Platform name: " << platformName.data() << std::endl;
 
 		// TODO 1.3
 		// Запросите и напечатайте так же в консоль вендора данной платформы
+		size_t vendorNameSize = 0;
+		OCL_SAFE_CALL(clGetPlatformInfo(platform, CL_PLATFORM_VENDOR, 0, nullptr, &vendorNameSize));
+
+		
+		std::vector<unsigned char> vendorName(vendorNameSize);
+		OCL_SAFE_CALL(clGetPlatformInfo(platform, CL_PLATFORM_VENDOR, vendorNameSize, vendorName.data(), &vendorNameSize));
+		std::cout << "    Vendor name: " << vendorName.data() << std::endl;		
 
 		// TODO 2.1
 		// Запросите число доступных устройств данной платформы (аналогично тому, как это было сделано для запроса числа доступных платформ - см. секцию "OpenCL Runtime" -> "Query Devices")
 		cl_uint devicesCount = 0;
+ 		OCL_SAFE_CALL(clGetDeviceIDs(platform, CL_DEVICE_TYPE_DEFAULT, 0, nullptr, &devicesCount)); 
+
+		std::vector<cl_device_id> devices(devicesCount);
+		OCL_SAFE_CALL(clGetDeviceIDs(platform, CL_DEVICE_TYPE_DEFAULT, devicesCount, devices.data(), &devicesCount));
 
 		for(int deviceIndex = 0; deviceIndex < devicesCount; ++deviceIndex)
 		{
+			size_t deviceNameSize = 0;
+			OCL_SAFE_CALL(clGetDeviceInfo(devices[deviceIndex], CL_DEVICE_NAME, 0, nullptr, &deviceNameSize));
+			std::vector<unsigned char> deviceName(deviceNameSize);
+			OCL_SAFE_CALL(clGetDeviceInfo(devices[deviceIndex], CL_DEVICE_NAME, deviceNameSize, deviceName.data(), &deviceNameSize));
+
+			cl_device_type deviceType = 0;
+			OCL_SAFE_CALL(clGetDeviceInfo(devices[deviceIndex], CL_DEVICE_TYPE, sizeof(deviceType), &deviceType, nullptr));
+			
+			std::string deviceTypeName =
+			    (deviceType & CL_DEVICE_TYPE_CPU) ? "CPU" :
+    			(deviceType & CL_DEVICE_TYPE_GPU) ? "GPU" :
+    			(deviceType & CL_DEVICE_TYPE_ACCELERATOR) ? "ACCELERATOR" :
+    			(deviceType & CL_DEVICE_TYPE_DEFAULT) ? "DEFAULT" :
+    			(deviceType & CL_DEVICE_TYPE_CUSTOM) ? "CUSTOM" :
+				"UNKNOWN";
+
+			cl_ulong globalMemBytes = 0;	
+			OCL_SAFE_CALL(clGetDeviceInfo(devices[deviceIndex], CL_DEVICE_GLOBAL_MEM_SIZE, sizeof(globalMemBytes), &globalMemBytes, nullptr));
+			cl_ulong globalMemMbytes = globalMemBytes >> 20;
+
+			cl_uint globalCacheLineBytes = 0;
+			OCL_SAFE_CALL(clGetDeviceInfo(devices[deviceIndex], CL_DEVICE_GLOBAL_MEM_CACHELINE_SIZE, sizeof(globalCacheLineBytes), &globalCacheLineBytes, nullptr));
+
+			size_t resolutionTime = 0;
+			OCL_SAFE_CALL(clGetDeviceInfo(devices[deviceIndex], CL_DEVICE_PROFILING_TIMER_RESOLUTION, sizeof(resolutionTime), &resolutionTime, nullptr));
+			
+
+			std::cout << "    Device " << deviceIndex << " name: " << deviceName.data() << std::endl;		
+			std::cout << "    Device " << deviceIndex << " type: " << deviceTypeName.data() << std::endl;		
+			std::cout << "    Device " << deviceIndex << " global memory size: " << globalMemMbytes << " Mbytes" << std::endl;		
+			std::cout << "    Device " << deviceIndex << " global cache line size: " << globalCacheLineBytes << " bytes" << std::endl;		
+			std::cout << "    Device " << deviceIndex << " resolution of timer: " << resolutionTime << " ns" << std::endl;		
+			
 			// TODO 2.2
 			// Запросите и напечатайте в консоль:
 			// - Название устройства
